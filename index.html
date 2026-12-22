@@ -15,7 +15,11 @@
 <body>
   <header>
     <div id="bar" role="toolbar" aria-label="APL symbols"></div>
-    <div id="language" role="group" aria-label="Language">
+    <div id="engine" class="switch" role="group" aria-label="Engine" hidden>
+      <button type="button" value="page">Page</button>
+      <button type="button" value="dyalog">Dyalog</button>
+    </div>
+    <div id="language" class="switch" role="group" aria-label="Language">
       <button type="button" lang="en" aria-label="English">EN</button>
       <button type="button" lang="it" aria-label="Italiano">IT</button>
     </div>
@@ -58,6 +62,8 @@
         <input type="file" id="picker" accept=".apl,.apla,.aplf,.aplo,.apln,.dyalog,.txt" hidden>
         <h2>Defined names</h2>
         <table id="names"></table>
+        <h2>Engine</h2>
+        <p id="about"></p>
         <h2>Settings</h2>
         <p><label for="layout">Computer keyboard</label> <select id="layout"><option value="it">Italian</option><option value="us">US</option></select></p>
         <p><label for="prefix">Key that starts a symbol</label> <select id="prefix"><option>ù</option><option>`</option><option>§</option><option>\</option></select></p>
