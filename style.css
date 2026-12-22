@@ -106,12 +106,15 @@ header { display: flex; background: var(--bar); border-bottom: 1px solid var(--f
 #bar span { display: flex; margin-right: calc(9 * var(--z)); }
 #bar button { width: calc(22 * var(--z)); height: calc(26 * var(--z)); padding: 0; color: #fff; font: calc(18.5 * var(--z))/1 APL, monospace; text-shadow: 0 1px 2px rgba(40, 0, 60, .7); background: none; border: 1px solid transparent; border-radius: 4px; cursor: pointer; }
 #bar button:hover, #bar button:focus-visible { color: var(--ink); text-shadow: none; background: var(--glass); border-color: var(--frame); outline: 0; }
-#language { display: flex; flex: none; align-self: center; margin: 4px 8px; border: 1px solid var(--frame); border-radius: 6px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); overflow: hidden; }
-#language button { width: calc(34 * var(--z)); height: calc(26 * var(--z)); padding: 0; color: #fff; font-size: calc(15 * var(--z)); background: none; border: 0; cursor: pointer; }
-#language button + button { border-left: 1px solid var(--frame); }
-#language button:hover { background: var(--bar-hover); }
-#language button[aria-pressed="true"] { color: #5a0085; font-weight: 700; background: linear-gradient(#fff, #f8effc 48%, #ecd9f6 52%, #f6eafb); }
-#language :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.switch { display: flex; flex: none; align-self: center; margin: 4px 8px; border: 1px solid var(--frame); border-radius: 6px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); overflow: hidden; }
+.switch button { width: calc(34 * var(--z)); height: calc(26 * var(--z)); padding: 0; color: #fff; font-size: calc(15 * var(--z)); background: none; border: 0; cursor: pointer; }
+#engine button { width: auto; padding: 0 calc(8 * var(--z)); }
+#engine[hidden] { display: none; }
+#engine { margin-right: 0; }
+.switch button + button { border-left: 1px solid var(--frame); }
+.switch button:hover { background: var(--bar-hover); }
+.switch button[aria-pressed="true"] { color: #5a0085; font-weight: 700; background: linear-gradient(#fff, #f8effc 48%, #ecd9f6 52%, #f6eafb); }
+.switch :focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 
 /* Panes */
 #work { display: grid; grid-template-columns: var(--side) 8px minmax(200px, 1fr) 8px var(--view); min-height: 0; padding: 8px 8px 0; }
@@ -275,5 +278,5 @@ option { color: var(--ink); background: var(--paper); }
 }
 /* Windows high contrast removes gradients and shadows: state needs a solid colour */
 @media (forced-colors: active) {
-  .key.on, .key.hit, .tabs [aria-selected="true"], #language [aria-pressed="true"] { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+  .key.on, .key.hit, .tabs [aria-selected="true"], .switch [aria-pressed="true"] { color: HighlightText; background: Highlight; forced-color-adjust: none; }
 }

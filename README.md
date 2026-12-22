@@ -29,6 +29,18 @@ The page is in English. The EN / IT switch at the top changes it to Italian.
 node test.js
 ```
 
+## With Dyalog APL
+
+On Windows the same page can run the code in the real [Dyalog APL](https://www.dyalog.com/downloads/), free for personal, non-commercial use:
+
+1. Install Dyalog APL.
+2. Double-click `dyalog/start.cmd`. The page opens with a Page / Dyalog switch at the top.
+3. Close the black window when you have finished.
+
+Then everything Dyalog has works too: complex numbers, functions between two `∇`, namespaces, files and `)copy dfns`. `⍞←` does not show its text, `⍞` and `⎕` cannot ask for input, and Stop cannot end a function that calls itself for ever: close the black window and start again.
+
+[Jarvis](https://github.com/Dyalog/Jarvis) carries the code from the page to Dyalog. It answers only to this computer, and only to pages that have the key made at every start. The code can read and write the files of the computer, as in any Dyalog session: run only code you trust.
+
 ## Credits
 
-Colours and layout follow Dyalog's TryAPL. The font is [APL387](https://github.com/Dyalog/APL387), in the public domain ([licence](fonts/APL387-LICENSE.txt)). This project is not made by Dyalog.
+Colours and layout follow Dyalog's TryAPL. The font is [APL387](https://github.com/Dyalog/APL387), in the public domain ([licence](fonts/APL387-LICENSE.txt)). Jarvis 1.23.3 is made by Dyalog under the MIT licence ([licence](dyalog/Jarvis-LICENSE.txt)). This project is not made by Dyalog.

@@ -1,0 +1,343 @@
+⍝ Runs what is typed in the page with the Dyalog APL of this computer. Started by start.cmd.
+⍝ Jarvis answers only to this computer, and only to pages that know the key made at every start.
+
+:Namespace server
+    ⎕IO←1 ⋄ ⎕ML←1
+
+    Env←{2 ⎕NQ'.' 'GetEnvironment'⍵}
+    Lines←{(~⍵∊⎕UCS 10 13)⊆⍵}
+    Max←20000 ⍝ larger arrays are printed, not sent to the view
+
+    ∇ Start;folder;source;at;rc;msg;port
+      folder←Env'TRYAPL'
+      :If '\/'(~∊⍨)⊃⌽folder ⋄ folder,←'/' ⋄ :EndIf
+      source←⊃⎕NGET(folder,'dyalog/Jarvis.dyalog')1
+      ⍝ Jarvis listens on every network card: here only on this computer
+      at←⍸∨/¨(⊂'ServerName''''Port')⍷¨source
+      :If 1≠≢at ⋄ 'This Jarvis starts its server in another way'⎕SIGNAL 11 ⋄ :EndIf
+      source[at]←'ServerName''''Port'⎕R'ServerName''127.0.0.1''Port'⊢source[at]
+      ##.⎕FIX source
+      Clear
+      Key←NewKey
+      :For port :In 8387+⍳10
+          Site←'127.0.0.1:',⍕port
+          J←##.Jarvis.New port ⎕THIS
+          J.(EnableCORS Logging ErrorInfoLevel)←0
+          J.(AcceptFrom ValidateRequestFn AuthenticateFn)←'127.0.0.1' 'Refuse' 'Unknown'
+          J.IncludeFns←'Run' 'Stop' 'Version'
+          J.HTMLInterface←folder
+          (rc msg)←J.Start
+          :If 0=rc ⋄ :Leave ⋄ :EndIf
+      :EndFor
+      :If 0≠rc
+          ⎕←'tryAPL could not start: ',msg
+          →0
+      :EndIf
+      ⎕←'tryAPL is running with Dyalog APL ',(2⊃'.'⎕WG'APLVersion'),' at http://',Site
+      ⎕←'Close this window to stop it.'
+      :If (,'0')≢,Env'TRYAPL_OPEN'
+          {}⎕CMD'start "" "http://',Site,'/#',Key,'"'
+      :Else
+          (⊂Key)⎕NPUT(Env'TRYAPL_KEY')1
+      :EndIf
+      :While J.Running ⋄ {}⎕DL 1 ⋄ :EndWhile
+    ∇
+
+    ∇ r←NewKey;⎕RL
+      ⎕RL←⍬ 2 ⍝ random numbers of the operating system
+      r←(⎕D,6↑⎕A)[?32⍴16]
+    ∇
+
+    ⍝ Another site must not reach this server through a name of its own
+    ∇ r←Refuse req
+      r←~(⊂req.GetHeader'host')∊Site('localhost',Site↓⍨¯1+Site⍳':')
+      r∨←∨/'/.'⍷req.Endpoint ⍝ hidden files, like .git
+    ∇
+    ∇ r←Unknown req
+      r←Key≢req.GetHeader'x-tryapl'
+    ∇
+
+    ∇ r←Version x
+      r←State ⎕NS''
+    ∇
+
+    ∇ Clear
+      ##.⎕EX'WS'
+      'WS'##.⎕NS''
+      ws←##.WS
+      ws.(⎕IO ⎕ML ⎕PP ⎕WX)←1 1 10 1
+      ws.⎕PW←32767
+      Trains←0 2⍴⊂''
+    ∇
+
+    ⍝ ---------- running ----------
+    ∇ r←Run source
+      r←⎕NS''
+      :Hold 'run'
+          Out←⍬ ⋄ Failure←⍬ ⋄ Done←0
+          Thread←Work&source
+          :Trap 0 ⋄ {}⎕TSYNC Thread ⋄ :EndTrap ⍝ a thread without a result is an error here
+          :If ~Done
+              Failure←⎕NS''
+              Failure.(name note)←'INTERRUPT' ''
+          :EndIf
+          ⎕SE.onSessionPrint←0
+          :If ⍬≢Failure ⋄ r.error←Failure ⋄ :EndIf
+          r.out←Out
+          :Trap 0
+              r←State r
+              {}⎕JSON r
+          :Else ⍝ without this the page would wait for ever
+              r←⎕NS''
+              r.(out names io pp version)←⍬ ⍬ 1 10 ''
+              r.error←⎕NS''
+              r.error.(name note)←'NOT AVAILABLE' 'The page cannot show this result'
+          :EndTrap
+      :EndHold
+    ∇
+
+    ∇ r←Stop x
+      r←1
+      :Trap 0 ⋄ ⎕TKILL Thread ⋄ :EndTrap
+    ∇
+
+    ∇ Work source;part
+      ⎕SE.onSessionPrint←(⍕⎕THIS),'.Printed'
+      :Trap 0
+          :For part :In Parts source
+              One part
+              :If ⍬≢Failure ⋄ :Leave ⋄ :EndIf
+          :EndFor
+      :Else
+          Failure←Explain ⎕DMX
+      :EndTrap
+      Done←1
+    ∇
+
+    ⍝ Lines of the same function or bracket belong together
+    ∇ r←Parts source;line;part;open;del
+      r←part←⍬ ⋄ open←del←0
+      :For line :In Lines source
+          part,←⊂line
+          :If '∇'=⊃line~' ' ⋄ del←~del ⋄ :EndIf
+          open+←-/+⌿'([{' ')]}'∘.∊⍨Code line
+          :If del<open≤0
+              r,←⊂part ⋄ part←⍬ ⋄ open←0
+          :EndIf
+      :EndFor
+      :If 0<≢part ⋄ r,←⊂part ⋄ :EndIf
+    ∇
+
+    ⍝ Without texts and comments
+    Code←{
+        q←''''=⍵ ⋄ in←q∨≠\q
+        ⍵/⍨(~in)∧~∨\('⍝'=⍵)∧~in
+    }
+    NoComment←{q←''''=⍵ ⋄ ⍵/⍨~∨\('⍝'=⍵)∧~q∨≠\q}
+
+    ∇ One part;line;done;s
+      line←{⍵↓⍨+/∧\⍵=' '}⊃part
+      :If ∨/{×≢'⍞(?!\s*←)|⎕(?![\pL_∆⍙]|\s*←)'⎕S 0⊢⊂Code ⍵}¨part
+          'NOT AVAILABLE'Fail'⍞ and ⎕ can only print here, not ask for input'
+      :ElseIf '∇'=⊃line
+          part←(⊂1↓line),1↓part
+          :If '∇'≡⊃(⊃⌽part)~' ' ⋄ part←¯1↓part ⋄ :EndIf
+          :Trap 0
+              s←ws.⎕FX part
+              :If ''≢0⍴s ⋄ 'DEFN ERROR'Fail'Line ',(⍕s-1),' of the function cannot be read' ⋄ :EndIf
+          :Else
+              ⎕DMX.EM Fail ⎕DMX.Message
+          :EndTrap
+      :ElseIf ')'=⊃line
+          :Trap 0 ⋄ Command line ⋄ :Else ⋄ ⎕DMX.EM Fail ⎕DMX.Message ⋄ :EndTrap
+      :ElseIf ']'=⊃line ⋄ Say'User commands work only in the Dyalog session'
+      :Else
+          :If 1<≢part
+              :If ×≢'^\s*[\pL_∆⍙][\pL\d_∆⍙]*\s*←\s*\{'⎕S 0⊢⊂⊃part ⍝ keeps the lines of a named function
+              :AndIf ''≡0⍴ws.⎕FX part
+                  :Return
+              :EndIf
+              line←1↓∊'⋄',¨NoComment¨part
+          :EndIf
+          done←''
+          :For s :In Statements line
+              Statement s
+              :If ⍬≢Failure
+                  :If 0≠Failure.⎕NC'line' ⍝ shows the whole line
+                  :AndIf (s~' ')≡Failure.line~' '
+                      Failure.line←done,Failure.line
+                      Failure.col+←≢done
+                  :EndIf
+                  :Return
+              :EndIf
+              done,←s,' ⋄ '
+          :EndFor
+      :EndIf
+    ∇
+
+    ∇ Statement line;z
+      :If (ws.⎕NC line)∊3 4
+      :AndIf 0≠2⊃⊃ws.⎕AT line ⍝ a function without arguments runs
+          Say Source line
+      :Else
+          :Trap 0
+              z←1 ws.(85⌶)line
+              :If (⎕NC'z')∊2 9 ⋄ Print z ⋄ :Else ⋄ {}Function line ⋄ :EndIf
+          :Case 85 ⍝ nothing to print
+              Remember line
+          :Case 2 ⍝ a lone function, like +/, has no value either
+              Failure←Explain ⎕DMX
+              :If 0≠Failure.⎕NC'line'
+              :AndIf (line~' ')≡Failure.line~' ' ⍝ not inside a function, which would run twice
+              :AndIf ⍬≡Function line
+                  Failure←⍬
+              :EndIf
+          :Else
+              Failure←Explain ⎕DMX
+          :EndTrap
+      :EndIf
+    ∇
+    ∇ name Fail note
+      Failure←⎕NS''
+      Failure.(name note)←name note
+    ∇
+    Trim←{⌽{⍵↓⍨+/∧\⍵=' '}⌽{⍵↓⍨+/∧\⍵=' '}⍵}
+    ⍝ Cuts a line at each ⋄ outside texts and brackets
+    Statements←{
+        l←NoComment ⍵ ⋄ in←{⍵∨≠\⍵}''''=l
+        open←+\(~in)×(l∊'([{')-l∊')]}'
+        t←Trim¨(~(~in)∧(open=0)∧l='⋄')⊆l
+        t/⍨×≢¨t
+    }
+
+    ⍝ Prints a function that has no name, like +/ and tells with ⍬ that it was one
+    ∇ r←Function line
+      r←0
+      →0/⍨∨/'←⎕⍞'∊line
+      :Trap 0
+          ws⍎'⍙shown←',line
+          Trains←('⍙shown'line)⍪Trains
+          :If (ws.⎕NC'⍙shown')∊3 4 ⋄ Say 7↓Source'⍙shown' ⋄ r←⍬ ⋄ :EndIf
+          ws.⎕EX'⍙shown' ⋄ Trains←1↓Trains
+      :EndTrap
+    ∇
+
+    ∇ Command line;word;rest
+      (word rest)←2↑(' '(≠⊆⊢)line),⊂''
+      :Select ⎕C word
+      :Case ')clear' ⋄ Clear ⋄ Say'clear ws'
+      :Case ')vars' ⋄ Say 2↓∊'  '∘,¨ws.⎕NL ¯2 ¯9
+      :Case ')fns' ⋄ Say 2↓∊'  '∘,¨ws.⎕NL ¯3
+      :Case ')ops' ⋄ Say 2↓∊'  '∘,¨ws.⎕NL ¯4
+      :Case ')copy'
+          rest←2↓' '(≠⊆⊢)line
+          :If 0=≢rest ⋄ ws.⎕CY 2⊃' '(≠⊆⊢)line,' ?' ⋄ :Else ⋄ (↑rest)ws.⎕CY 2⊃' '(≠⊆⊢)line ⋄ :EndIf
+          Say'copied'
+      :Else ⋄ Say'Available commands: )clear  )vars  )fns  )ops  )copy'
+      :EndSelect
+    ∇
+
+    ⍝ ---------- answers ----------
+    ∇ {r}←{value}Printed msg
+      r←0
+      :If 0≠⎕NC'value' ⋄ Print value ⋄ :EndIf
+    ∇
+
+    ∇ Say text;o
+      o←⎕NS'' ⋄ o.text←text ⋄ Out,←o
+    ∇
+
+    ∇ Print value;o;rows;⎕PP
+      ⎕PP←ws.⎕PP
+      o←⎕NS''
+      :If (1<|≡value)∧Max<Size value ⍝ drawing all its boxes would take minutes
+          rows←(↓⎕FMT Boxed 3↑,value),⊂'… first 3 of ',(⍕×/⍴value),' items'
+      :Else
+          rows←↓⎕FMT Boxed value
+      :EndIf
+      :If 1500<≢rows ⋄ rows←(1500↑rows),⊂'… ',(⍕(≢rows)-1500),' more lines' ⋄ :EndIf
+      o.text←200000{⍺≥≢⍵:⍵ ⋄ (⍺↑⍵),' …'}1↓∊(⎕UCS 10),¨rows
+      o.wrap←(1=≢⍴value)∧1≥|≡value
+      o.value←Shown value
+      Out,←o
+    ∇
+    Boxed←{1≥|≡⍵:⍵ ⋄ Disp ⍵}
+    Shown←{0::Pack⍕⍵ ⋄ Max<Size ⍵:Big ⍵ ⋄ Pack ⍵}
+    Size←{Max<×/⍴⍵:Max+1 ⋄ 1≥|≡⍵:×/⍴⍵ ⋄ (×/⍴⍵)++/Size¨,⍵}
+    Big←{r←⎕NS'' ⋄ r.s←⍴⍵ ⋄ r.big←1 ⋄ r}
+
+    ⍝ An array for the page: shape, then its characters, or numbers, or items one by one
+    Pack←{
+        r←⎕NS'' ⋄ r.s←,⍴⍵ ⋄ v←,⍵
+        type←10|⎕DR ⍵
+        type=0:r⊣r.c←v
+        type∊1 3 5 7:r⊣r.d←Number¨v
+        r⊣r.d←Item¨v
+    }
+    Number←{1287≠⎕DR ⍵:⍵ ⋄ t←⍕⍵ ⋄ ⎕FR←645 ⋄ 0::t ⋄ v←⍎t ⋄ 1287=⎕DR v:t ⋄ v}
+    Item←{
+        ⍬≢⍴⍵:Pack ⍵
+        1<|≡⍵:Pack ⍵
+        (⎕DR ⍵)∊326 1289:,⍕⍵ ⍝ namespaces, ⎕NULL and complex numbers as text
+        3>10|⎕DR ⍵:⍵
+        Number ⍵
+    }
+
+    ⍝ What was typed to define a function. Dyalog keeps the parts of a train, not its text.
+    ∇ r←Source name;c
+      :If 3.3=ws.⎕NC⊂name
+          r←name,'←',(Trains[;2],⊂{1≥|≡⍵:,⍵ ⋄ ∊⍵}ws.⎕CR name)⊃⍨Trains[;1]⍳⊂name
+      :Else
+          c←ws.⎕NR name
+          c[1]←⊂{⍵↓⍨+/∧\⍵=' '}⊃c
+          :If ~∨/'←{'⍷(⊃c)~' ' ⋄ c←(⊂'∇ ',⊃c),(1↓c),⊂'∇' ⋄ :EndIf
+          r←1↓∊(⎕UCS 10),¨c
+      :EndIf
+    ∇
+    ∇ Remember line;name
+      name←{⍵↓⍨+/∧\⍵=' '}line↑⍨¯1+line⍳'←'
+      name←name~' '
+      →0/⍨(1>≢name)∨line∧.≠'←'
+      →0/⍨3.3≠⊃ws.⎕NC⊂name
+      Trains⍪←name({⍵↓⍨+/∧\⍵=' '}line↓⍨line⍳'←')
+      Trains⊢←⊖Trains ⋄ Trains⌿⍨←≠Trains[;1] ⋄ Trains⊢←⊖Trains
+    ∇
+
+    ⍝ Names, versions and settings, for the File tab
+    ∇ r←State r;list;n;o;v
+      list←⍬
+      :For n :In ws.⎕NL ¯2 ¯9
+          o←⎕NS'' ⋄ v←ws⍎n ⋄ o.name←n ⋄ o.shape←,⍴v ⋄ o.value←Shown v ⋄ list,←o
+      :EndFor
+      :For n :In ws.⎕NL ¯3 ¯4
+          o←⎕NS'' ⋄ o.name←n ⋄ o.source←Source n ⋄ o.op←4=⊃ws.⎕NC n ⋄ list,←o
+      :EndFor
+      r.names←list
+      r.(io pp)←ws.(⎕IO ⎕PP)
+      r.version←2⊃'.'⎕WG'APLVersion'
+    ∇
+
+    ⍝ Name of the error, its line without the names of this server, and where it stopped
+    ∇ r←Explain dmx;text;mark;cut
+      r←⎕NS''
+      r.name←dmx.EM ⋄ r.note←dmx.Message
+      (text mark)←1↓3↑dmx.DM,3⍴⊂''
+      :If ∨/'Statement['⍷text
+      :OrIf ∨/'One['⍷text
+      :OrIf ∨/'Work['⍷text
+          cut←text⍳']'
+          cut+←+/∧\' '=cut↓text
+          text←cut↓text ⋄ mark←cut↓mark
+      :EndIf
+      :If ' '=⊃text ⋄ text←1↓text ⋄ mark←1↓mark ⋄ :EndIf
+      :If ~∨/(⊂⊃,/text)∊'' 'Work' 'One'
+      :AndIf ~∨/'ws.(85⌶)line'⍷text
+          r.line←text ⋄ r.col←¯1+mark⍳'∧'
+      :EndIf
+    ∇
+
+    {}'disp'⎕CY'dfns'
+    Disp←disp
+:EndNamespace
+
+server.Start

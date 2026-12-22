@@ -49,7 +49,7 @@ const fixed = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const n = walk.currentNode, text = n.data.trim();
-    if (text && !n.parentElement.closest('.prefix, #language, #pause, #toggle')) fixed.push([n.data.split(text), text, v => { n.data = v; }]);
+    if (text && !n.parentElement.closest('.prefix, #language, #pause, #toggle, #about')) fixed.push([n.data.split(text), text, v => { n.data = v; }]);
   }
   for (const e of document.querySelectorAll('[aria-label]')) if (!e.closest('#language')) fixed.push([['', ''], e.getAttribute('aria-label'), v => e.setAttribute('aria-label', v)]);
 }
@@ -76,6 +76,69 @@ function alone() {
   local.restore(last.names, last.io, last.pp);
   if (running) finish(local.run(running));
 }
+
+// The page opened by dyalog/start.cmd gets a key for the Dyalog APL of this computer
+let engine = 'page', other = null, asked = 0, cleared;
+const key = (/^#([\dA-F]{32})$/.exec(location.hash) || [])[1] || memory();
+function memory(value) {
+  try { return value ? sessionStorage.setItem('tryapl-key', value) : sessionStorage.getItem('tryapl-key'); } catch { return null; }
+}
+async function ask(what, about) {
+  const r = await fetch('/' + what, { method: 'POST', headers: { 'content-type': 'application/json', 'x-tryapl': key }, body: JSON.stringify(about) });
+  if (!r.ok) throw new Error(r.status);
+  const answer = await r.json();
+  const open = v => { if (v.c !== undefined) { v.d = [...v.c]; v.f = ' '; } else if (v.d) for (const x of v.d) if (nested(x)) open(x); };
+  for (const o of [...answer.out || [], ...answer.names || []]) if (o.value) open(o.value);
+  return answer;
+}
+async function send(source) {
+  const turn = ++asked;
+  let r;
+  await cleared;
+  try { r = await ask('Run', source); } catch { r = { lost: true }; }
+  if (turn !== asked) return;
+  if (!r.lost) return finish(r);
+  idle();
+  waiting = [];
+  note('Dyalog does not answer. Open dyalog/start.cmd again, or choose Page at the top.');
+}
+// Dyalog cannot stop some calculations, like a function that calls itself for ever
+function halt() {
+  return Promise.race([ask('Stop', 0), new Promise((_, no) => setTimeout(no, 3000))]);
+}
+function leave(text) {
+  asked++;
+  idle();
+  waiting = [];
+  if (text) note(text);
+}
+function use(name) {
+  if (name === engine) return;
+  if (running && engine === 'dyalog') { halt().catch(() => {}); leave(); } else if (running) stop();
+  engine = name;
+  [last, other] = [other || { names: [], io: 1, pp: 10 }, last];
+  engines();
+  names();
+  note(name === 'page' ? 'Now the page runs the code. Each engine has its own names.' : 'Now Dyalog APL runs the code. Each engine has its own names.');
+  line.focus();
+}
+function engines() {
+  for (const b of $('engine').children) b.setAttribute('aria-pressed', b.value === engine);
+  $('about').textContent = t(!key ? 'The page runs the code by itself. To use the Dyalog APL of this computer, open dyalog/start.cmd.'
+    : engine === 'page' ? 'The page runs the code by itself. Choose Dyalog at the top for the real one.' : `Dyalog APL ${last.version || ''} of this computer runs the code. It can also read and write its files.`);
+}
+async function connect() {
+  if (!key) return;
+  memory(key);
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  $('engine').hidden = false;
+  $('engine').onclick = e => { if (e.target.value) use(e.target.value); };
+  try {
+    other = await ask('Version', 0);
+    use('dyalog');
+  } catch { note('Dyalog does not answer. Open dyalog/start.cmd again, or choose Page at the top.'); }
+}
+
 function run(source) {
   if (!source.trim()) return;
   if (running) { waiting.push(source); return; }
@@ -83,9 +146,9 @@ function run(source) {
   input.title = t('Bring this line back below');
   session.append(input);
   running = source;
-  if (local) finish(local.run(source));
+  if (local && engine === 'page') finish(local.run(source));
   else {
-    worker.postMessage(source);
+    if (engine === 'page') worker.postMessage(source); else send(source);
     slow = setTimeout(() => { $('stop').hidden = false; $('go').hidden = true; }, 300);
   }
   session.scrollTop = session.scrollHeight;
@@ -133,7 +196,14 @@ function note(text) {
   session.scrollTop = session.scrollHeight;
 }
 function stop() {
-  if (!running || !worker) return;
+  if (!running) return;
+  if (engine === 'dyalog') {
+    waiting = [];
+    const turn = asked;
+    halt().catch(() => { if (running && turn === asked) leave('Dyalog cannot stop this calculation. Close its window and open dyalog/start.cmd again.'); });
+    return;
+  }
+  if (!worker) return;
   worker.terminate();
   waiting = [];
   idle();
@@ -178,7 +248,8 @@ function move(n) {
 const open = text => {
   let n = 0;
   for (const c of text.replace(/'[^'\n]*'/g, '').replace(/⍝.*/g, '')) n += '([{'.includes(c) ? 1 : ')]}'.includes(c) ? -1 : 0;
-  return n > 0;
+  // Dyalog also takes functions written between two ∇
+  return n > 0 || engine === 'dyalog' && (text.match(/^ *∇|\n *∇/g) || []).length % 2 > 0;
 };
 function submit() {
   const text = line.value.trimEnd();
@@ -443,11 +514,14 @@ for (const id of ['bar', 'entry', 'keys', 'pad']) $(id).addEventListener('pointe
 
 // ---------- view of an array ----------
 const nested = v => typeof v === 'object';
+// Complex numbers and objects of Dyalog come as texts of more than one character
+const letter = x => typeof x === 'string' && [...x].length === 1;
+const number = x => typeof x === 'number' || !letter(x) && /^¯?\d/.test(x);
 const depth = v => !nested(v) || (!v.s.length && !nested(v.d[0])) ? 0 : 1 + Math.max(0, ...v.d.map(depth));
 function describe(v) {
   const n = v.s.reduce((a, b) => a * b, 1), r = v.s.length;
-  const kind = v.big ? '' : !v.d.length ? 'with no items' : v.d.some(nested) ? 'with nested items' : v.d.every(x => typeof x === 'string') ? 'of characters' : v.d.every(x => typeof x === 'number') ? 'of numbers' : 'of mixed items';
-  if (!r) return t(nested(v.d[0]) ? 'A box' : typeof v.d[0] === 'string' ? 'A character' : 'A number');
+  const kind = v.big ? '' : !v.d.length ? 'with no items' : v.d.some(nested) ? 'with nested items' : v.d.every(letter) ? 'of characters' : v.d.every(number) ? 'of numbers' : 'of mixed items';
+  if (!r) return t(nested(v.d[0]) ? 'A box' : letter(v.d[0]) ? 'A character' : number(v.d[0]) ? 'A number' : 'An object');
   const type = r === 1 ? 'List' : r === 2 ? 'Matrix' : `${r}-dimensional array`;
   return [`${t(type)} ${t(kind)}`.trim(), t(`shape ${v.s.join(' ')}`), t(`${n.toLocaleString(language)} ${n === 1 ? 'item' : 'items'}`), !v.big && depth(v) > 1 && t(`depth ${depth(v)}`)].filter(Boolean).join(' · ');
 }
@@ -472,7 +546,7 @@ function cell(x, room) {
   return td;
 }
 function draw(v, into, room) {
-  const text = v.s.length === 1 && v.d.length && v.d.every(x => typeof x === 'string');
+  const text = v.s.length === 1 && v.d.length && v.d.every(letter);
   if (text && (v.d.length > 40 || room.inner)) { into.append(make('pre', '', v.d.join(''))); return; }
   if (!v.d.length) { into.append(make('p', '', t(v.f === ' ' ? 'Empty text' : 'Empty'))); return; }
   const cols = v.s.length ? v.s[v.s.length - 1] : 1, rows = v.s.length > 1 ? v.s[v.s.length - 2] : 1, size = rows * cols;
@@ -595,8 +669,9 @@ function names() {
     const b = button('code', n.name, () => {
       if (n.value) { show(n.value, null, n.name); front(true); }
       else if (n.code) put(`${n.name}←${n.code}`);
+      else if (n.source) put(n.source);
     });
-    list.append(row(b, t(n.code ? (n.op ? 'operator' : 'function') : n.shape.length ? `shape ${n.shape.join(' ')}` : 'single value')));
+    list.append(row(b, t(n.code || n.source ? (n.op ? 'operator' : 'function') : n.shape.length ? `shape ${n.shape.join(' ')}` : 'single value')));
   }
   if (!last.names.length) list.append(row(t('None yet')));
 }
@@ -643,11 +718,15 @@ $('save').onclick = () => {
 };
 $('clear').onclick = () => {
   quit();
-  if (worker) worker.terminate();
   waiting = [];
+  last = { names: [], io: 1, pp: 10, version: last.version };
+  if (engine === 'dyalog') {
+    const quiet = running ? halt().catch(() => {}) : 0;
+    asked++;
+    cleared = Promise.resolve(quiet).then(() => Promise.race([ask('Run', ')clear'), new Promise(r => setTimeout(r, 3000))])).catch(() => {});
+  } else if (local) local.clear();
+  else { worker.terminate(); start(); }
   idle();
-  last = { names: [], io: 1, pp: 10 };
-  if (local) local.clear(); else start();
   session.replaceChildren();
   names();
   empty();
@@ -674,6 +753,7 @@ function translate(to) {
   lists();
   keys();
   names();
+  engines();
   if (current) show(...current); else empty();
 }
 $('language').onclick = e => {
@@ -726,3 +806,4 @@ fit();
 translate(language);
 start();
 grow();
+connect();
