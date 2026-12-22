@@ -1,8 +1,8 @@
 # tryAPL
 
-An APL session that runs in the browser, even offline, inspired by [TryAPL](https://tryapl.org/).
+![Seven demos typing themselves by pressing the keys on screen: Hello, world!, dice, Fibonacci, primes, the golden ratio, the game of life and a Sudoku](demos.png)
 
-![A demo typing the game of life by pressing the keys on screen](tryapl.png)
+An APL session that runs in the browser, even offline, inspired by [TryAPL](https://tryapl.org/).
 
 ## Start
 
