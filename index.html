@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>tryAPL</title>
+  <meta name="description" content="An APL session that runs in the browser, even offline, with a keyboard and a view of arrays.">
+  <link rel="stylesheet" href="style.css">
+  <script src="apl.js" defer></script>
+  <script src="glyphs.js" defer></script>
+  <script src="demos.js" defer></script>
+  <script src="italian.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div id="bar" role="toolbar" aria-label="APL symbols"></div>
+    <div id="language" role="group" aria-label="Language">
+      <button type="button" lang="en" aria-label="English">EN</button>
+      <button type="button" lang="it" aria-label="Italiano">IT</button>
+    </div>
+  </header>
+
+  <div id="work">
+    <section id="side">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-intro" aria-controls="intro" aria-selected="true">Intro</button>
+        <button type="button" role="tab" id="tab-learn" aria-controls="learn" aria-selected="false">Learn</button>
+        <button type="button" role="tab" id="tab-demo" aria-controls="demo" aria-selected="false">Demo</button>
+        <button type="button" role="tab" id="tab-symbols" aria-controls="symbols" aria-selected="false">Symbols</button>
+        <button type="button" role="tab" id="tab-file" aria-controls="file" aria-selected="false">File</button>
+        <button type="button" id="front">View</button>
+      </div>
+      <div id="intro" class="panel" role="tabpanel" aria-labelledby="tab-intro">
+        <h1>Try APL</h1>
+        <p>APL works on whole lists and tables with a few symbols. Press a line to run it, or write your own below.</p>
+        <table id="examples"></table>
+        <h2>Typing the symbols</h2>
+        <p>Use the keys below or the bar above. On a computer keyboard press <kbd class="prefix"></kbd> and then a key: <kbd class="prefix"></kbd> <kbd>i</kbd> gives <code>⍳</code>. Or type two similar characters and press <kbd>Tab</kbd>: <code>&lt;-</code> becomes <code>←</code>.</p>
+      </div>
+      <div id="learn" class="panel" role="tabpanel" aria-labelledby="tab-learn" hidden></div>
+      <div id="demo" class="panel" role="tabpanel" aria-labelledby="tab-demo" hidden>
+        <p>Pick a demo: the code types itself by pressing the keys below. Touch the keyboard and it stops, so you can go on.</p>
+        <p><label for="pace">Speed</label> <select id="pace"><option value="220">Slow</option><option value="90">Normal</option><option value="35" selected>Fast</option></select></p>
+        <ul id="demos" class="steps"></ul>
+        <h2>Type my code</h2>
+        <textarea id="mine" rows="4" aria-label="Code to type" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="+/⍳100"></textarea>
+        <p class="buttons"><button type="button" id="type">Type</button></p>
+      </div>
+      <div id="symbols" class="panel" role="tabpanel" aria-labelledby="tab-symbols" hidden></div>
+      <div id="file" class="panel" role="tabpanel" aria-labelledby="tab-file" hidden>
+        <h2>Session</h2>
+        <p class="buttons">
+          <button type="button" id="open">Open .apl</button>
+          <button type="button" id="save">Save .apl</button>
+          <button type="button" id="clear">Start over</button>
+        </p>
+        <input type="file" id="picker" accept=".apl,.apla,.aplf,.aplo,.apln,.dyalog,.txt" hidden>
+        <h2>Defined names</h2>
+        <table id="names"></table>
+        <h2>Settings</h2>
+        <p><label for="layout">Computer keyboard</label> <select id="layout"><option value="it">Italian</option><option value="us">US</option></select></p>
+        <p><label for="prefix">Key that starts a symbol</label> <select id="prefix"><option>ù</option><option>`</option><option>§</option><option>\</option></select></p>
+        <p><label><input type="checkbox" id="dark"> Dark colours</label></p>
+      </div>
+    </section>
+
+    <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Width of the left pane" tabindex="0" data-size="--side" data-sign="1"></div>
+
+    <section id="session" role="log" aria-label="Session" tabindex="0"></section>
+
+    <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Width of the view" tabindex="0" data-size="--view" data-sign="-1"></div>
+
+    <section id="view">
+      <div class="tabs"><h2>View</h2><label><input type="checkbox" id="shade"> Shade the values</label><button type="button" id="back">Close</button></div>
+      <p id="shape"></p>
+      <div id="picture" tabindex="0"></div>
+    </section>
+  </div>
+
+  <form id="entry">
+    <textarea id="line" rows="1" aria-label="APL expression" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus></textarea>
+    <button type="submit" id="go">Run</button>
+    <button type="button" id="stop" hidden>Stop</button>
+    <button type="button" id="toggle" aria-expanded="true" aria-controls="keyboard">Keyboard</button>
+  </form>
+
+  <div id="keyboard">
+    <p id="hint"></p>
+    <div id="player" hidden>
+      <span id="now" role="status"></span>
+      <button type="button" id="pause">Pause</button>
+      <button type="button" id="quit">Close</button>
+    </div>
+    <div id="keys"></div>
+    <div id="pad"></div>
+  </div>
+</body>
+</html>
