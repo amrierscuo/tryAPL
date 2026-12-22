@@ -52,6 +52,7 @@ const fixed = [];
     if (text && !n.parentElement.closest('.prefix, #language, #pause, #toggle, #about')) fixed.push([n.data.split(text), text, v => { n.data = v; }]);
   }
   for (const e of document.querySelectorAll('[aria-label]')) if (!e.closest('#language')) fixed.push([['', ''], e.getAttribute('aria-label'), v => e.setAttribute('aria-label', v)]);
+  for (const e of document.querySelectorAll('[title]')) fixed.push([['', ''], e.title, v => { e.title = v; }]);
 }
 
 // ---------- running ----------
@@ -142,6 +143,8 @@ async function connect() {
 function run(source) {
   if (!source.trim()) return;
   if (running) { waiting.push(source); return; }
+  // What people type in other consoles, unless it is a name of theirs
+  if (/^\s*(cls|clear)\s*$/i.test(source) && !last.names.some(n => n.name === source.trim())) { session.replaceChildren(); return next(); }
   const input = button('in', source.replace(/^/gm, '      '), () => put(source));
   input.title = t('Bring this line back below');
   session.append(input);
@@ -715,6 +718,10 @@ $('save').onclick = () => {
   a.download = 'session.apl';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('wipe').onclick = () => {
+  session.replaceChildren();
+  line.focus();
 };
 $('clear').onclick = () => {
   quit();

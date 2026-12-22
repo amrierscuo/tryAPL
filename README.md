@@ -17,6 +17,7 @@ The page is in English. The EN / IT switch at the top changes it to Italian.
 - **Demo**: seven programs that type themselves by pressing the keys on screen, from Hello, world! to a Sudoku solver. It can type your own code too.
 - **View**: shape, type, indices and boxes of every result.
 - **Learn and Symbols**: short lessons and a ready example for every symbol.
+- **Clear**: empties the screen and keeps the names; typing `cls` does the same. **Start over**, in File, forgets the names too.
 - **File**: opens and saves `.apl` sessions, like [`fibonacci.apl`](fibonacci.apl).
 
 ## The engine

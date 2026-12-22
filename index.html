@@ -57,7 +57,7 @@
         <p class="buttons">
           <button type="button" id="open">Open .apl</button>
           <button type="button" id="save">Save .apl</button>
-          <button type="button" id="clear">Start over</button>
+          <button type="button" id="clear" title="Clears the screen and forgets the names">Start over</button>
         </p>
         <input type="file" id="picker" accept=".apl,.apla,.aplf,.aplo,.apln,.dyalog,.txt" hidden>
         <h2>Defined names</h2>
@@ -73,7 +73,10 @@
 
     <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Width of the left pane" tabindex="0" data-size="--side" data-sign="1"></div>
 
-    <section id="session" role="log" aria-label="Session" tabindex="0"></section>
+    <section id="talk">
+      <div class="tabs"><h2>Session</h2><button type="button" id="wipe" title="Clears the screen and keeps the names, like typing cls">Clear</button></div>
+      <div id="session" role="log" aria-label="Session" tabindex="0"></div>
+    </section>
 
     <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Width of the view" tabindex="0" data-size="--view" data-sign="-1"></div>
 
